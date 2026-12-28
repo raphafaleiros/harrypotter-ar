@@ -12,8 +12,8 @@
 
     const ASSETS = {
       fundo: `${BASE_RAW}/hogwarts-fundo.png`,
-      pomoFechado: `${BASE_RAW}/pomo-fechado.png`,
-      pomoAberto: `${BASE_RAW}/pomo-aberto.png`,
+      pomoGlb: `${BASE_RAW}/pomo.glb`,
+      pomoUsdz: `${BASE_RAW}/pomo.usdz`,
       efeitoPomo: `${BASE_RAW}/efeito-pomo.mp3`,
       musicaPadrao: `${BASE_RAW}/tema-hp.mp3`
     };
@@ -55,11 +55,11 @@
       background-size: cover; background-position: center; background-repeat: no-repeat;
     }
 
-    model-viewer {
+    #hp-viewer {
       width: 100vw; height: 100vh; display: none;
       background-color: transparent !important;
     }
-    model-viewer::part(default-ar-button) { display: none !important; }
+    #hp-viewer::part(default-ar-button) { display: none !important; }
 
     #instrucao {
       position: fixed; top: 42px; left: 50%; transform: translateX(-50%);
@@ -77,28 +77,37 @@
       gap: 20px; z-index: 99995; padding: 16px;
     }
 
-    #btn-pomo {
-      background: transparent; border: none; outline: none; cursor: pointer;
-      width: min(58vw, 260px); height: min(58vw, 260px);
-      -webkit-tap-highlight-color: transparent;
+    .pomo-container {
+      position: relative;
+      width: min(72vw, 320px);
+      height: min(72vw, 320px);
     }
 
-    #btn-pomo img {
-      width: 100%; height: 100%; object-fit: contain;
-      filter: drop-shadow(0 14px 24px rgba(0,0,0,0.55));
+    #pomo-viewer {
+      width: 100%; height: 100%;
+      background-color: transparent !important;
+    }
+
+    /* Botão transparente por cima do Pomo para capturar o toque sem brigar com a câmera */
+    #btn-pomo-overlay {
+      position: absolute; inset: 0;
+      background: transparent; border: none; outline: none; cursor: pointer;
+      z-index: 10;
+      -webkit-tap-highlight-color: transparent;
     }
 
     @keyframes tremerPomo {
       0% { transform: scale(1) rotate(0deg); }
-      25% { transform: scale(1.06) rotate(-4deg); }
-      50% { transform: scale(0.96) rotate(4deg); }
-      75% { transform: scale(1.06) rotate(-4deg); }
+      25% { transform: scale(1.04) rotate(-3deg); }
+      50% { transform: scale(0.97) rotate(3deg); }
+      75% { transform: scale(1.04) rotate(-3deg); }
       100% { transform: scale(1) rotate(0deg); }
     }
     .animar-pomo { animation: tremerPomo 0.16s infinite; }
 
     .seletor-bonecos {
       display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;
+      z-index: 20;
     }
 
     .btn-boneco {
@@ -137,9 +146,16 @@
       <button class="btn-boneco" data-id="rony" onclick="selecionarBoneco('rony')">Rony</button>
     </div>
 
-    <button id="btn-pomo" type="button" onclick="invocarBoneco()">
-      <img id="img-pomo" src="" alt="Pomo de Ouro">
-    </button>
+    <div class="pomo-container" id="pomo-container">
+      <model-viewer
+        id="pomo-viewer"
+        auto-rotate
+        interaction-prompt="none"
+        shadow-intensity="1"
+        camera-controls>
+      </model-viewer>
+      <button id="btn-pomo-overlay" type="button" onclick="invocarBoneco()" aria-label="Abrir Pomo de Ouro"></button>
+    </div>
   </div>
 
   <model-viewer
@@ -156,8 +172,17 @@
 
 <script>
   document.body.style.backgroundImage = `url('${ASSETS.fundo}')`;
-  const imgPomo = document.getElementById("img-pomo");
-  imgPomo.src = ASSETS.pomoFechado;
+
+  const pomoViewer = document.getElementById("pomo-viewer");
+  const pomoContainer = document.getElementById("pomo-container");
+  pomoViewer.setAttribute("src", ASSETS.pomoGlb);
+  pomoViewer.setAttribute("ios-src", ASSETS.pomoUsdz);
+
+  // Garante que o Pomo comece pausado no primeiro frame até o clique
+  pomoViewer.addEventListener("load", () => {
+    pomoViewer.pause();
+    pomoViewer.currentTime = 0;
+  });
 
   const instrucao = document.getElementById("instrucao");
   const seletor = document.getElementById("seletor");
@@ -186,7 +211,6 @@
     atualizarTextoInstrucao();
   }
 
-  // Se veio por QR Code de um boneco específico, esconde os outros botões
   if (modoDireto) {
     seletor.style.display = "none";
   }
@@ -236,12 +260,16 @@
     efeitoPomo.currentTime = 0;
     efeitoPomo.play().catch(() => {});
     if (navigator.vibrate) navigator.vibrate([80, 40, 80]);
-    document.getElementById("btn-pomo").classList.add("animar-pomo");
 
+    // Toca a animação embutida no pomo.glb (sem repetir)
+    pomoViewer.currentTime = 0;
+    pomoViewer.play({ repetitions: 1 });
+    pomoContainer.classList.add("animar-pomo");
+
+    // Tempo para a animação do Pomo rodar antes de abrir o mascote (ajuste se precisar)
     setTimeout(() => {
       efeitoPomo.pause();
-      imgPomo.src = ASSETS.pomoAberto;
-      document.getElementById("btn-pomo").classList.remove("animar-pomo");
+      pomoContainer.classList.remove("animar-pomo");
 
       musicaAtual.play().catch(() => {});
       if (navigator.vibrate) navigator.vibrate([250, 120, 250]);
@@ -258,7 +286,7 @@
         btnToggleAr.style.display = "block";
         emAndamento = false;
       }, 600);
-    }, 900);
+    }, 1200);
   }
 </script>
 </body>

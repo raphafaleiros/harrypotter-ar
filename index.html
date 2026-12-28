@@ -3,74 +3,263 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Calendário de Natal RA</title>
+  <title>Funko Harry Potter - Realidade Aumentada</title>
 
-  <!-- Bibliotecas oficiais do MindAR e A-Frame (versões estáveis) -->
-  <script src="https://aframe.io"></script>
-  <script src="https://jsdelivr.net"></script>
+  <script type="module" src="https://cdnjs.cloudflare.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
+
+  <script>
+    const BASE_RAW = "https://raw.githubusercontent.com/raphafaleiros/harrypotter-ar/main";
+
+    const ASSETS = {
+      fundo: `${BASE_RAW}/hogwarts-fundo.png`,
+      pomoFechado: `${BASE_RAW}/pomo-fechado.png`,
+      pomoAberto: `${BASE_RAW}/pomo-aberto.png`,
+      efeitoPomo: `${BASE_RAW}/efeito-pomo.mp3`,
+      musicaPadrao: `${BASE_RAW}/tema-hp.mp3`
+    };
+
+    const BONECOS = {
+      harry: {
+        personagem: "Harry Potter",
+        mascote: "Edwiges",
+        glb: `${BASE_RAW}/edwiges.glb`,
+        usdz: `${BASE_RAW}/edwiges.usdz`,
+        mp3: ASSETS.musicaPadrao
+      },
+      hermione: {
+        personagem: "Hermione",
+        mascote: "Bichento",
+        glb: `${BASE_RAW}/bichento.glb`,
+        usdz: `${BASE_RAW}/bichento.usdz`,
+        mp3: ASSETS.musicaPadrao
+      },
+      rony: {
+        personagem: "Rony",
+        mascote: "Perebas",
+        glb: `${BASE_RAW}/perebas.glb`,
+        usdz: `${BASE_RAW}/perebas.usdz`,
+        mp3: ASSETS.musicaPadrao
+      }
+    };
+
+    // Lê ?boneco=harry | hermione | rony da URL
+    const params = new URLSearchParams(window.location.search);
+    const paramBoneco = (params.get("boneco") || "").toLowerCase();
+    const modoDireto = Boolean(BONECOS[paramBoneco]);
+  </script>
 
   <style>
     html, body {
       margin: 0; padding: 0; width: 100vw; height: 100vh; overflow: hidden;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-size: cover; background-position: center; background-repeat: no-repeat;
     }
-    #botao-som {
-      position: fixed; bottom: 25px; left: 50%; transform: translateX(-50%);
-      background: rgba(179, 0, 0, 0.9); color: white; border: 2px solid #d4af37;
-      padding: 12px 24px; border-radius: 25px; font-family: sans-serif;
-      font-size: 15px; font-weight: bold; cursor: pointer; z-index: 99999;
-      box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+
+    model-viewer {
+      width: 100vw; height: 100vh; display: none;
+      background-color: transparent !important;
     }
+    model-viewer::part(default-ar-button) { display: none !important; }
+
+    #instrucao {
+      position: fixed; top: 42px; left: 50%; transform: translateX(-50%);
+      background: rgba(20, 18, 28, 0.9); color: #f6e27a;
+      padding: 12px 18px; border-radius: 14px; font-size: 14px;
+      text-align: center; pointer-events: none; z-index: 999990;
+      width: 85%; max-width: 340px; border: 2px solid #d4af37;
+      font-weight: bold; line-height: 1.4;
+      box-shadow: 0 4px 18px rgba(0,0,0,0.45);
+    }
+
+    #palco-pomo {
+      position: fixed; inset: 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 20px; z-index: 99995; padding: 16px;
+    }
+
+    #btn-pomo {
+      background: transparent; border: none; outline: none; cursor: pointer;
+      width: min(58vw, 260px); height: min(58vw, 260px);
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #btn-pomo img {
+      width: 100%; height: 100%; object-fit: contain;
+      filter: drop-shadow(0 14px 24px rgba(0,0,0,0.55));
+    }
+
+    @keyframes tremerPomo {
+      0% { transform: scale(1) rotate(0deg); }
+      25% { transform: scale(1.06) rotate(-4deg); }
+      50% { transform: scale(0.96) rotate(4deg); }
+      75% { transform: scale(1.06) rotate(-4deg); }
+      100% { transform: scale(1) rotate(0deg); }
+    }
+    .animar-pomo { animation: tremerPomo 0.16s infinite; }
+
+    .seletor-bonecos {
+      display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;
+    }
+
+    .btn-boneco {
+      padding: 10px 16px; border-radius: 999px;
+      border: 2px solid #d4af37;
+      background: rgba(20, 18, 28, 0.85); color: #f6e27a;
+      font-weight: 700; font-size: 14px; cursor: pointer;
+    }
+    .btn-boneco.ativo {
+      background: #d4af37; color: #16131c;
+    }
+
+    .btn-discreto {
+      display: none; position: fixed; top: 14px; z-index: 1000000;
+      height: 38px; border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.35);
+      background: rgba(0,0,0,0.32); color: #fff;
+      font-size: 14px; font-weight: 700; cursor: pointer;
+      backdrop-filter: blur(4px); padding: 0 12px;
+    }
+    #btn-som { left: 14px; width: 38px; padding: 0; }
+    #btn-toggle-ar { right: 14px; }
   </style>
 </head>
 <body>
 
-  <!-- Botão discreto para liberar a música no navegador do celular -->
-  <button id="botao-som" onclick="ligarSom()">🔊 Ativar Música de Natal</button>
+  <button id="btn-som" class="btn-discreto" type="button" onclick="alternarSom()">🔊</button>
+  <button id="btn-toggle-ar" class="btn-discreto" type="button" onclick="alternarModoAR()">📷 RA</button>
 
-  <!-- Cena de Realidade Aumentada que liga a câmera automaticamente -->
-  <a-scene 
-    mindar-image="imageTargetSrc: https://github.com; autoStart: true;" 
-    color-space="sRGB" 
-    renderer="colorManagement: true, physicallyCorrectLights" 
-    vr-mode-ui="enabled: false" 
-    device-orientation-permission-ui="enabled: false">
-    
-    <a-assets>
-      <a-asset-item id="modeloNatal" src=""></a-asset-item>
-    </a-assets>
+  <div id="instrucao"></div>
 
-    <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+  <div id="palco-pomo">
+    <div id="seletor" class="seletor-bonecos">
+      <button class="btn-boneco ativo" data-id="harry" onclick="selecionarBoneco('harry')">Harry</button>
+      <button class="btn-boneco" data-id="hermione" onclick="selecionarBoneco('hermione')">Hermione</button>
+      <button class="btn-boneco" data-id="rony" onclick="selecionarBoneco('rony')">Rony</button>
+    </div>
 
-    <!-- ALVO 0: Reconhece a primeira foto (Calendário Cheio) -->
-    
-      <a-gltf-model id="objeto-3d-cheio" src="#modeloNatal" rotation="90 0 0" position="0 0 0" scale="0.4 0.4 0.4"></a-gltf-model>
-    
+    <button id="btn-pomo" type="button" onclick="invocarBoneco()">
+      <img id="img-pomo" src="" alt="Pomo de Ouro">
+    </button>
+  </div>
 
-    <!-- ALVO 1: Reconhece a segunda foto (Calendário Vazio) -->
-    
-      <a-gltf-model id="objeto-3d-vazio" src="#modeloNatal" rotation="90 0 0" position="0 0 0" scale="0.4 0.4 0.4"></a-gltf-model>
-    
+  <model-viewer
+    id="hp-viewer"
+    ar
+    ar-modes="webxr scene-viewer quick-look"
+    camera-controls
+    autoplay
+    shadow-intensity="1.5"
+    auto-rotate
+    ar-scale="auto"
+    ar-placement="floor">
+  </model-viewer>
 
-  </a-scene>
+<script>
+  document.body.style.backgroundImage = `url('${ASSETS.fundo}')`;
+  const imgPomo = document.getElementById("img-pomo");
+  imgPomo.src = ASSETS.pomoFechado;
 
-  <script>
-    // Lê o número do dia na URL (ex: ?dia=13). Se não houver número, abre o dia 1.
-    const parametros = new URLSearchParams(window.location.search);
-    const diaAtual = parametros.get('dia') || '1';
+  const instrucao = document.getElementById("instrucao");
+  const seletor = document.getElementById("seletor");
+  const viewer = document.getElementById("hp-viewer");
+  const palco = document.getElementById("palco-pomo");
+  const btnSom = document.getElementById("btn-som");
+  const btnToggleAr = document.getElementById("btn-toggle-ar");
+  const efeitoPomo = new Audio(ASSETS.efeitoPomo);
 
-    // Define o modelo 3D e a música correspondentes ao dia
-    const linkModelo = `https://github.com{diaAtual}.glb`;
-    const linkMusica = `https://github.com{diaAtual}.mp3`;
+  let bonecoAtual = modoDireto ? paramBoneco : "harry";
+  let musicaAtual = null;
+  let emAndamento = false;
+  let somMutado = false;
+  let emSessaoAR = false;
 
-    document.getElementById('modeloNatal').setAttribute('src', linkModelo);
-    const musicaNatal = new Audio(linkMusica);
+  function atualizarTextoInstrucao() {
+    const item = BONECOS[bonecoAtual];
+    instrucao.innerHTML = `✨ ${item.personagem} &amp; ${item.mascote} ✨<br>Toque no Pomo de Ouro para revelar a magia!`;
+  }
 
-    function ligarSom() {
-      musicaNatal.loop = true;
-      musicaNatal.play().catch(e => alert("Não foi possível tocar o áudio deste dia."));
-      document.getElementById('botao-som').style.display = 'none';
+  function selecionarBoneco(id) {
+    bonecoAtual = id;
+    document.querySelectorAll(".btn-boneco").forEach(btn => {
+      btn.classList.toggle("ativo", btn.dataset.id === id);
+    });
+    atualizarTextoInstrucao();
+  }
+
+  // Se veio por QR Code de um boneco específico, esconde os outros botões
+  if (modoDireto) {
+    seletor.style.display = "none";
+  }
+  atualizarTextoInstrucao();
+
+  function atualizarBotaoAR() {
+    btnToggleAr.textContent = emSessaoAR ? "3D" : "📷 RA";
+  }
+
+  function alternarSom() {
+    somMutado = !somMutado;
+    efeitoPomo.muted = somMutado;
+    if (musicaAtual) musicaAtual.muted = somMutado;
+    btnSom.textContent = somMutado ? "🔇" : "🔊";
+  }
+
+  function alternarModoAR() {
+    if (!viewer) return;
+    if (emSessaoAR && viewer.exitAR) {
+      viewer.exitAR();
+      emSessaoAR = false;
+      atualizarBotaoAR();
+    } else if (typeof viewer.activateAR === "function") {
+      viewer.activateAR();
     }
-  </script>
+  }
 
+  viewer.addEventListener("ar-status", (e) => {
+    const st = e.detail.status;
+    emSessaoAR = (st === "session-started");
+    atualizarBotaoAR();
+  });
+
+  function invocarBoneco() {
+    if (emAndamento) return;
+    emAndamento = true;
+
+    const item = BONECOS[bonecoAtual];
+    if (musicaAtual) {
+      musicaAtual.pause();
+      musicaAtual.currentTime = 0;
+    }
+    musicaAtual = new Audio(item.mp3);
+    musicaAtual.loop = true;
+    musicaAtual.muted = somMutado;
+
+    efeitoPomo.currentTime = 0;
+    efeitoPomo.play().catch(() => {});
+    if (navigator.vibrate) navigator.vibrate([80, 40, 80]);
+    document.getElementById("btn-pomo").classList.add("animar-pomo");
+
+    setTimeout(() => {
+      efeitoPomo.pause();
+      imgPomo.src = ASSETS.pomoAberto;
+      document.getElementById("btn-pomo").classList.remove("animar-pomo");
+
+      musicaAtual.play().catch(() => {});
+      if (navigator.vibrate) navigator.vibrate([250, 120, 250]);
+
+      viewer.style.display = "block";
+      viewer.setAttribute("src", item.glb);
+      viewer.setAttribute("ios-src", item.usdz);
+
+      setTimeout(() => {
+        if (typeof viewer.activateAR === "function") viewer.activateAR();
+        palco.style.display = "none";
+        instrucao.style.display = "none";
+        btnSom.style.display = "block";
+        btnToggleAr.style.display = "block";
+        emAndamento = false;
+      }, 600);
+    }, 900);
+  }
+</script>
 </body>
 </html>

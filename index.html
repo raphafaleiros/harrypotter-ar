@@ -15,7 +15,8 @@
       pomoGlb: `${BASE_RAW}/pomo.glb`,
       pomoUsdz: `${BASE_RAW}/pomo.usdz`,
       efeitoPomo: `${BASE_RAW}/efeito-pomo.mp3`,
-      musicaPadrao: `${BASE_RAW}/tema-hp.mp3`
+      // Troque para `${BASE_RAW}/tema-hp.mp3` assim que subir o arquivo
+      musicaPadrao: `${BASE_RAW}/efeito-pomo.mp3`
     };
 
     const BONECOS = {
@@ -42,16 +43,16 @@
       }
     };
 
-    // Lê ?boneco=harry | hermione | rony da URL
     const params = new URLSearchParams(window.location.search);
     const paramBoneco = (params.get("boneco") || "").toLowerCase();
-    const modoDireto = Boolean(BONECOS[paramBoneco]);
+    const bonecoAtual = BONECOS[paramBoneco] ? paramBoneco : "harry";
   </script>
 
   <style>
     html, body {
       margin: 0; padding: 0; width: 100vw; height: 100vh; overflow: hidden;
       font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: #12101a;
       background-size: cover; background-position: center; background-repeat: no-repeat;
     }
 
@@ -62,8 +63,8 @@
     #hp-viewer::part(default-ar-button) { display: none !important; }
 
     #instrucao {
-      position: fixed; top: 42px; left: 50%; transform: translateX(-50%);
-      background: rgba(20, 18, 28, 0.9); color: #f6e27a;
+      position: fixed; top: 36px; left: 50%; transform: translateX(-50%);
+      background: rgba(20, 18, 28, 0.92); color: #f6e27a;
       padding: 12px 18px; border-radius: 14px; font-size: 14px;
       text-align: center; pointer-events: none; z-index: 999990;
       width: 85%; max-width: 340px; border: 2px solid #d4af37;
@@ -73,14 +74,14 @@
 
     #palco-pomo {
       position: fixed; inset: 0;
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 20px; z-index: 99995; padding: 16px;
+      display: flex; align-items: center; justify-content: center;
+      z-index: 99995; padding: 16px;
     }
 
     .pomo-container {
       position: relative;
-      width: min(72vw, 320px);
-      height: min(72vw, 320px);
+      width: min(74vw, 330px);
+      height: min(74vw, 330px);
     }
 
     #pomo-viewer {
@@ -88,7 +89,6 @@
       background-color: transparent !important;
     }
 
-    /* Botão transparente por cima do Pomo para capturar o toque sem brigar com a câmera */
     #btn-pomo-overlay {
       position: absolute; inset: 0;
       background: transparent; border: none; outline: none; cursor: pointer;
@@ -104,21 +104,6 @@
       100% { transform: scale(1) rotate(0deg); }
     }
     .animar-pomo { animation: tremerPomo 0.16s infinite; }
-
-    .seletor-bonecos {
-      display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;
-      z-index: 20;
-    }
-
-    .btn-boneco {
-      padding: 10px 16px; border-radius: 999px;
-      border: 2px solid #d4af37;
-      background: rgba(20, 18, 28, 0.85); color: #f6e27a;
-      font-weight: 700; font-size: 14px; cursor: pointer;
-    }
-    .btn-boneco.ativo {
-      background: #d4af37; color: #16131c;
-    }
 
     .btn-discreto {
       display: none; position: fixed; top: 14px; z-index: 1000000;
@@ -140,12 +125,6 @@
   <div id="instrucao"></div>
 
   <div id="palco-pomo">
-    <div id="seletor" class="seletor-bonecos">
-      <button class="btn-boneco ativo" data-id="harry" onclick="selecionarBoneco('harry')">Harry</button>
-      <button class="btn-boneco" data-id="hermione" onclick="selecionarBoneco('hermione')">Hermione</button>
-      <button class="btn-boneco" data-id="rony" onclick="selecionarBoneco('rony')">Rony</button>
-    </div>
-
     <div class="pomo-container" id="pomo-container">
       <model-viewer
         id="pomo-viewer"
@@ -178,16 +157,94 @@
   pomoViewer.setAttribute("src", ASSETS.pomoGlb);
   pomoViewer.setAttribute("ios-src", ASSETS.pomoUsdz);
 
-  // Garante que o Pomo comece pausado no primeiro frame até o clique
   pomoViewer.addEventListener("load", () => {
     pomoViewer.pause();
     pomoViewer.currentTime = 0;
   });
 
   const instrucao = document.getElementById("instrucao");
-  const seletor = document.getElementById("seletor");
   const viewer = document.getElementById("hp-viewer");
   const palco = document.getElementById("palco-pomo");
   const btnSom = document.getElementById("btn-som");
   const btnToggleAr = document.getElementById("btn-toggle-ar");
   const efeitoPomo = new Audio(ASSETS.efeitoPomo);
+
+  const itemAtual = BONECOS[bonecoAtual];
+  instrucao.innerHTML = `✨ ${itemAtual.personagem} &amp; ${itemAtual.mascote} ✨<br>Toque no Pomo de Ouro para revelar a magia!`;
+
+  let musicaAtual = null;
+  let emAndamento = false;
+  let somMutado = false;
+  let emSessaoAR = false;
+
+  function atualizarBotaoAR() {
+    btnToggleAr.textContent = emSessaoAR ? "3D" : "📷 RA";
+  }
+
+  function alternarSom() {
+    somMutado = !somMutado;
+    efeitoPomo.muted = somMutado;
+    if (musicaAtual) musicaAtual.muted = somMutado;
+    btnSom.textContent = somMutado ? "🔇" : "🔊";
+  }
+
+  function alternarModoAR() {
+    if (!viewer) return;
+    if (emSessaoAR && viewer.exitAR) {
+      viewer.exitAR();
+      emSessaoAR = false;
+      atualizarBotaoAR();
+    } else if (typeof viewer.activateAR === "function") {
+      viewer.activateAR();
+    }
+  }
+
+  viewer.addEventListener("ar-status", (e) => {
+    emSessaoAR = (e.detail.status === "session-started");
+    atualizarBotaoAR();
+  });
+
+  function invocarBoneco() {
+    if (emAndamento) return;
+    emAndamento = true;
+
+    if (musicaAtual) {
+      musicaAtual.pause();
+      musicaAtual.currentTime = 0;
+    }
+    musicaAtual = new Audio(itemAtual.mp3);
+    musicaAtual.loop = true;
+    musicaAtual.muted = somMutado;
+
+    efeitoPomo.currentTime = 0;
+    efeitoPomo.play().catch(() => {});
+    if (navigator.vibrate) navigator.vibrate([80, 40, 80]);
+
+    pomoViewer.currentTime = 0;
+    pomoViewer.play({ repetitions: 1 });
+    pomoContainer.classList.add("animar-pomo");
+
+    setTimeout(() => {
+      efeitoPomo.pause();
+      pomoContainer.classList.remove("animar-pomo");
+
+      musicaAtual.play().catch(() => {});
+      if (navigator.vibrate) navigator.vibrate([250, 120, 250]);
+
+      viewer.style.display = "block";
+      viewer.setAttribute("src", itemAtual.glb);
+      viewer.setAttribute("ios-src", itemAtual.usdz);
+
+      setTimeout(() => {
+        if (typeof viewer.activateAR === "function") viewer.activateAR();
+        palco.style.display = "none";
+        instrucao.style.display = "none";
+        btnSom.style.display = "block";
+        btnToggleAr.style.display = "block";
+        emAndamento = false;
+      }, 600);
+    }, 1200);
+  }
+</script>
+</body>
+</html>

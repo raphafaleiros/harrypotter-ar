@@ -8,37 +8,36 @@
   <script type="module" src="https://cdnjs.cloudflare.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
 
   <script>
-    const BASE_RAW = "https://raw.githubusercontent.com/raphafaleiros/harrypotter-ar/main";
+    const BASE_ASSETS = ".";
 
     const ASSETS = {
-      fundo: `${BASE_RAW}/hogwarts-fundo.png`,
-      pomoGlb: `${BASE_RAW}/pomo.glb`,
-      pomoUsdz: `${BASE_RAW}/pomo.usdz`,
-      efeitoPomo: `${BASE_RAW}/efeito-pomo.mp3`,
-      // Troque para `${BASE_RAW}/tema-hp.mp3` assim que subir o arquivo
-      musicaPadrao: `${BASE_RAW}/efeito-pomo.mp3`
+      fundo: `${BASE_ASSETS}/hogwarts-fundo.jpg`,
+      pomoGlb: `${BASE_ASSETS}/pomo.glb`,
+      pomoUsdz: `${BASE_ASSETS}/pomo.usdz`,
+      efeitoPomo: `${BASE_ASSETS}/efeito-pomo.mp3`,
+      musicaPadrao: `${BASE_ASSETS}/tema-hp.mp3`
     };
 
     const BONECOS = {
       harry: {
         personagem: "Harry Potter",
         mascote: "Edwiges",
-        glb: `${BASE_RAW}/edwiges.glb`,
-        usdz: `${BASE_RAW}/edwiges.usdz`,
+        glb: `${BASE_ASSETS}/edwiges.glb`,
+        usdz: `${BASE_ASSETS}/edwiges.usdz`,
         mp3: ASSETS.musicaPadrao
       },
       hermione: {
         personagem: "Hermione",
         mascote: "Bichento",
-        glb: `${BASE_RAW}/bichento.glb`,
-        usdz: `${BASE_RAW}/bichento.usdz`,
+        glb: `${BASE_ASSETS}/bichento.glb`,
+        usdz: `${BASE_ASSETS}/bichento.usdz`,
         mp3: ASSETS.musicaPadrao
       },
       rony: {
         personagem: "Rony",
         mascote: "Perebas",
-        glb: `${BASE_RAW}/perebas.glb`,
-        usdz: `${BASE_RAW}/perebas.usdz`,
+        glb: `${BASE_ASSETS}/perebas.glb`,
+        usdz: `${BASE_ASSETS}/perebas.usdz`,
         mp3: ASSETS.musicaPadrao
       }
     };
